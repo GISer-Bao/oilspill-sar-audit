@@ -13,4 +13,4 @@ This file maps the released results to their authoritative derived tables and ge
 
 **Pair-screen parameters.** Wind + centre-distance only: `|Δw| × 0.66 ≥ 3 m s⁻¹` and centre distance ≤ 60 km; 0.66 is the median of four measured frame-to-grid ratios (0.40–0.93).
 
-**Figures** (`results/figures/fig1..5.png`, `.pdf`): `fig1`–`fig4` from `src/make_figures_1.43.py` + `src/make_figures_1.4.py` (PNG regeneration byte-identical; PDFs differ only in `CreationDate`); `fig5` from `src/make_fig_imagery_1.32.py` + `src/make_fig_imagery_1.8.py`, requiring unshipped SAFE `preview/quick-look.png` and `preview/map-overlay.kml` (`data/README.md`).
+**Figures** (`results/figures/fig1..5.png`, `.pdf`): `fig1`–`fig4` from `src/make_figures_1.44.py` + `src/make_figures_1.4.py` (PNG regeneration byte-identical; PDFs differ only in `CreationDate`); `fig5` from `src/make_fig_imagery_1.32.py` + `src/make_fig_imagery_1.8.py`, requiring unshipped SAFE `preview/quick-look.png` and `preview/map-overlay.kml` (`data/README.md`).

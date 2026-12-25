@@ -10,7 +10,7 @@ authors:
   - family-names: "Wang"
     given-names: "Ling"
     affiliation: "School of Geography and Information Engineering, China University of Geosciences (Wuhan)"
-title: "Sea-State Conditioning Cannot Be Tested on a Low-Wind SAR Archive: Bounds From Labels and Physics"
-version: "1.1.0"
+title: "Sea-State Conditioning Cannot Be Tested on a Low-Wind-Label SAR Oil-Spill Archive: Bounds from Labels and Physics"
+version: "1.2.0"
 date-released: "2026-12-25"
 license: MIT

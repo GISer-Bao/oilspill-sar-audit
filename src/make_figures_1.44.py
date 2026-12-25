@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-r"""make_figures_1.43.py —— v3 1.43 统一图目录 figures_1.43/ 的 Fig.1—Fig.4 出图脚本
+r"""make_figures_1.44.py —— v3 1.44 统一图目录 figures_1.44/ 的 Fig.1—Fig.4 出图脚本
 
-继承 1.42 的全部数值与 [SEG] 端点打印，本轮只做两处视觉避让（不改任何数据、图注或正文）：
-  1. Fig.3(b) `admissible / 0.01–0.04` 标签原位于 (0.025, 0.0455) 居中，
-     首行被 n = 408 的蓝色虚线（y = 0.0546）压穿、左端 "ad" 又压在 y 轴脊线上；
-     改为 (0.010, 0.0575) 左对齐、底线位于虚线上方，彻底避开虚线与 y 轴（橙色带保持连续）。
-  2. Fig.4 `band median ± IQR/2` 的红色圆点（含图例句柄）原 ms=4.5、capsize=2.5，
-     图例中圆圈显得过大；缩为 ms=2.5、capsize=1.6，保持圆点与误差棒端帽比例。
+继承 1.43 的全部数值、[SEG] 端点打印与视觉避让，本轮按独立审查做三处精度/避让修订（不改任何数据）：
+  1. Fig.1(a) 图内 sd(oil)/sd(sea) 由 %.2f 改为 %.3f（1.903 / 3.430 dB），与正文同精度。
+  2. Fig.3(b) `2s(F1), n = 408` 与 `n = 943` 两个标签原 y=0.0460/0.0280 被各自虚线
+     （0.0545/0.0359）穿过等号，读作 `n ± 408`；改底线位于虚线上方并加白底遮罩。
+  3. Fig.3(b) y 轴标签由 "F1 between-band drop" 改为 "magnitude of F1 change"，
+     与全文 |a_c − a_o| 幅度口径一致（A_upper 取带间 F1 变化幅度）。
 
 继承 1.41 的全部修复（Fig.3(a) 竖排标签 + 白底 + symlog 上限 4.5×10⁴），1.42 新增 Fig.4 分段线 [SEG] 端点打印供数值溯源核对：
   打印每段 OLS 的 x0/y0/slope/x1/y1=y0+slope*(x1−x0)，证明所画直线与 +0.3499 / +0.2915 一致，且两段均为独立 OLS（斜率与截距同出自逐景回归，不锚定带中位）。
@@ -24,10 +24,10 @@ r"""make_figures_1.43.py —— v3 1.43 统一图目录 figures_1.43/ 的 Fig.1�
 
 所有数字均由 base（make_figures_1.4.py）从 results/ 原值读入或现算，不手改。
 
-用法（dataflow 解释器）：
-  python src/make_figures_1.43.py
+用法：
+  python src/make_figures_1.44.py
   python src/make_fig_imagery_1.32.py \
-      --out "01_论文/v3_GRSL_fig5/figures_1.43/fig5.png"
+      --out "results/figures/fig5.png"
 """
 from __future__ import annotations
 
@@ -39,9 +39,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-# 项目工作区写到 figures_1.43/；开源发布包写到 results/figures/（与 ship 五图同名，
+# 项目工作区写到 figures_1.44/；开源发布包写到 results/figures/（与 ship 五图同名，
 # 便于读者一条命令重出并与论文 Fig.1—4 逐字节比对）
-OUT = (os.path.join(ROOT, "01_论文", "v3_GRSL_fig5", "figures_1.43")
+OUT = (os.path.join(ROOT, "01_论文", "v3_GRSL_fig5", "figures_1.44")
        if os.path.isdir(os.path.join(ROOT, "01_论文"))
        else os.path.join(ROOT, "results", "figures"))
 
@@ -124,7 +124,7 @@ def fig1():
     ax1.text(0.5 * (mu_o + mu_c), 0.280, r"$\Delta\mu$ = %.3f dB" % dmu,
              ha="center", fontsize=8,
              bbox=dict(facecolor="white", edgecolor="none", alpha=0.75, pad=0.5))
-    ax1.text(0.03, 0.96, "sd(oil) = %.2f dB\nsd(sea) = %.2f dB" % (sd_o, sd_c),
+    ax1.text(0.03, 0.96, "sd(oil) = %.3f dB\nsd(sea) = %.3f dB" % (sd_o, sd_c),
              transform=ax1.transAxes, va="top", fontsize=7.5)
     ax1.set_xlabel(r"$\sigma^{0}$ (dB, 10th percentile of a 6.4 km patch)")
     ax1.set_ylabel("probability density")
@@ -292,12 +292,15 @@ def fig3():
     ax.text(0.010, 0.0575, "admissible\n0.01–0.04", ha="left", va="bottom",
             fontsize=5.8, zorder=6)
     ax.set_xlabel(r"$a_c-a_o$ (dB per m s$^{-1}$)")
-    ax.set_ylabel("$F_1$ between-band drop")
+    ax.set_ylabel("magnitude of $F_1$ change")
     ax.set_xlim(0, 0.35); ax.set_ylim(0, 0.075)
     ax.set_xticks([0, 0.10, 0.20, 0.30])
     ax.set_xticklabels(["0", "0.10", "0.20", "0.30"], fontsize=7)
-    ax.text(0.345, 0.0460, r"$2s(F_1)$, n = 408", ha="right", fontsize=6.2, color="#2c7fb8")
-    ax.text(0.345, 0.0280, r"$2s(F_1)$, n = 943", ha="right", fontsize=6.2, color="#1a5276")
+    _lbl_box = dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.10)
+    ax.text(0.338, 0.0585, r"$2s(F_1)$, n = 408", ha="right", va="bottom",
+            fontsize=6.2, color="#2c7fb8", zorder=6, bbox=_lbl_box)
+    ax.text(0.338, 0.0376, r"$2s(F_1)$, n = 943", ha="right", va="bottom",
+            fontsize=6.2, color="#1a5276", zorder=6, bbox=_lbl_box)
     ax.set_title("Crosses noise at 0.20–0.31", fontsize=8)
     _sublabel(ax, "(b)", y=-0.65)
 

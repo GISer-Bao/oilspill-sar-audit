@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-r"""check_numbers.py —— 开源发布包复现闸门（对齐论文 v3 1.43）
+r"""check_numbers.py —— 开源发布包复现闸门（对齐论文 v3 1.44 图件）
 
 只依赖 Python 标准库。把论文正文、表 I/II、Fig.1—5 中的每一个可复算数字
 从本仓库的派生表现场重算一遍，并核验 ship 图件与路径契约。
@@ -338,7 +338,7 @@ def a_cantarell():
     rec("A", ">8 m/s 独立 OLS 斜率 ± SE (n)", "+0.2915 ± 0.4227 (5)",
         "%+.4f ± %.4f (%d)" % (bh, seh, len(hi)),
         len(hi) == 5 and near(bh, 0.2915, 5e-4) and near(seh, 0.4227, 5e-4), "同上")
-    # 与 make_figures_1.43.py [SEG] 打印逐端闭合（画线段来自 np.linspace(2.52, 9.78, 80)）
+    # 与 make_figures_1.44.py [SEG] 打印逐端闭合（画线段来自 np.linspace(2.52, 9.78, 80)）
     grid = [2.52 + (9.78 - 2.52) * i / 79 for i in range(80)]
     wl, wh = [x for x in grid if x <= 8.0], [x for x in grid if x > 8.0]
     got = ("(%.3f,%.3f)→(%.3f,%.3f); (%.3f,%.3f)→(%.3f,%.3f)"
@@ -347,7 +347,7 @@ def a_cantarell():
     rec("A", "Fig.4 两段端点 [SEG] 闭合",
         "(2.520,−4.613)→(7.942,−2.716); (8.034,−3.214)→(9.780,−2.705)", got,
         got.replace("-", "−") == "(2.520,−4.613)→(7.942,−2.716); (8.034,−3.214)→(9.780,−2.705)",
-        "src/make_figures_1.43.py [SEG] 打印（linspace 2.52—9.78, 80 点）")
+        "src/make_figures_1.44.py [SEG] 打印（linspace 2.52—9.78, 80 点）")
 
 
 def a_panel():
@@ -427,6 +427,7 @@ def no_legacy_markers():
             continue
         txt = open(p, encoding="utf-8", errors="replace").read()
         hits = [m for m in ("Sea-State-Adaptive SAR Oil-Spill Detection",
+                            "on a Low-Wind SAR Archive: Bounds From",
                             "v1_fig", "v2_fig", "v3_fig", "0.05 / +0.44", "0.177")
                 if m in txt]
         if hits:
@@ -451,7 +452,7 @@ CANON_SCRIPTS = {
     "export_cantarell_points.py", "find_revisit_pairs.py", "g1b_effective_n.py",
     "g1b_interval_criterion.py", "grd_fetch.py", "grd_to_patches.py",
     "make_fig_imagery_1.32.py", "make_fig_imagery_1.8.py",
-    "make_figures_1.4.py", "make_figures_1.43.py",
+    "make_figures_1.4.py", "make_figures_1.44.py",
     "make_patch_index.py", "panel_contrast.py", "pick_scenes.py",
 }
 
@@ -486,11 +487,11 @@ def no_intermediate_artifacts():
 
 
 def b_shipped_figures():
-    """1.43 五图 PNG+PDF 齐全（10/10），PNG 600 dpi 且印刷宽度与 IEEE 版式一致。"""
+    """1.44 五图 PNG+PDF 齐全（10/10），PNG 600 dpi 且印刷宽度与 IEEE 版式一致。"""
     names = ["fig%d.%s" % (i, e) for i in range(1, 6) for e in ("png", "pdf")]
     figdir = os.path.join(DATA_ROOT, "results", "figures")
     missing = [n for n in names if not os.path.isfile(os.path.join(figdir, n))]
-    rec("B", "ship 图件齐全（1.43 五图 PNG+PDF）", "10/10",
+    rec("B", "ship 图件齐全（1.44 五图 PNG+PDF）", "10/10",
         "%d/10（缺 %s）" % (10 - len(missing), missing) if missing else "10/10",
         not missing, "results/figures/fig1..5.png / .pdf")
 
@@ -521,6 +522,20 @@ def b_shipped_figures():
             "PNG IHDR/pHYs / IEEE 版式契约")
 
 
+def b_figure_script_144():
+    """1.44 三处图元修订与 ship 五图同源，且旧 1.43 脚本已移除。"""
+    p = os.path.join(DATA_ROOT, "src", "make_figures_1.44.py")
+    txt = open(p, encoding="utf-8", errors="replace").read() if os.path.isfile(p) else ""
+    toks = ['"sd(oil) = %.3f dB', '_lbl_box = dict(facecolor="white", edgecolor="none", alpha=0.88, pad=0.10)',
+            "magnitude of F1 change", "if os.path.isdir(os.path.join(ROOT, \"01_论文\"))"]
+    miss = [t for t in toks if t not in txt]
+    old = os.path.isfile(os.path.join(DATA_ROOT, "src", "make_figures_1.43.py"))
+    ok = not miss and not old
+    rec("B", "1.44 出图脚本与 ship 五图同源", "4/4 锚点 + 0 旧脚本",
+        ("缺 %s；旧脚本 %s" % (miss, "在" if old else "无")) if (miss or old) else "4/4 + 0 旧脚本",
+        ok, "src/make_figures_1.44.py（Fig.1(a) sd 3 位小数、Fig.3(b) 标签白底上移与幅度口径）")
+
+
 # =============================================================== main
 def md_table():
     out = ["| Tier | 检查项 | 期望 | 实得 | 结果 | 来源 |",
@@ -537,7 +552,7 @@ def md_table():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="论文数字复现闸门（Tier A/B, v3 1.43）")
+    ap = argparse.ArgumentParser(description="论文数字复现闸门（Tier A/B, v3 1.44 图件）")
     ap.add_argument("--data-root", default=ROOT, help="发布包根目录（含 results/）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--md-table", action="store_true", help="输出稳定的 Markdown 表（可选）")
@@ -557,6 +572,7 @@ def main():
     no_legacy_markers()
     no_intermediate_artifacts()
     b_shipped_figures()
+    b_figure_script_144()
 
     if args.md_table:
         sys.stdout.buffer.write((md_table() + "\n").encode("utf-8"))

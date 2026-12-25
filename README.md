@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Data and code released for Hua Li, Bin Zhang, and Ling Wang, *Sea-State Conditioning Cannot Be Tested on a Low-Wind SAR Archive: Bounds From Labels and Physics* (submitted to **IEEE Geoscience and Remote Sensing Letters**, manuscript v3 1.43).
+Data and code released for Hua Li, Bin Zhang, and Ling Wang, *Sea-State Conditioning Cannot Be Tested on a Low-Wind-Label SAR Oil-Spill Archive: Bounds from Labels and Physics* (submitted to **IEEE Geoscience and Remote Sensing Letters**, manuscript v3 1.45; shipped figures match `figures_1.44/`).
 
 The purpose of this directory is to make every number, table, and figure in the letter reproducible from the derived tables shipped here, without downloading the original Sentinel-1 imagery. Only results that support the letter's claims are included; internal exploratory checks and parameter-sweep outputs are excluded. `REPRODUCIBILITY.md` gives the claim-by-claim mapping from the manuscript to its authoritative files and generators.
 
@@ -26,7 +26,7 @@ The purpose of this directory is to make every number, table, and figure in the 
 │   └── refs/                     3 public input files (PANGAEA metadata + README, Cantarell feature table)
 ├── src/                          16 analysis and figure scripts
 └── results/
-    ├── figures/                  fig1–fig5, each as .png and .pdf (10 files, identical to figures_1.43/)
+    ├── figures/                  fig1–fig5, each as .png and .pdf (10 files, identical to figures_1.44/)
     ├── tables/                   10 canonical CSV/JSON derived tables
     │   └── patch_index/          16 per-scene patch index CSVs
     ├── reports/                  6 canonical human-readable reports quoted by the letter
@@ -53,13 +53,13 @@ Run all commands from the repository root.
 python tools/check_numbers.py
 ```
 
-The gate prints `PASS`/`FAIL` per item with its source and exits non-zero on any `FAIL` (67 checks in Tier A/B). `python tools/check_numbers.py --md-table` emits a stable Markdown table; `--json` emits machine-readable output. Tier A recomputes from CSV/JSON without reading reports; Tier B checks canonical report tokens, the 10 shipped figure files (600 dpi / IEEE print width), the absence of local absolute paths and legacy markers, and that only manuscript-result files ship. Manuscript-string checks (Tier C/D) are reported as `N/A` because drafts are not distributed.
+The gate prints `PASS`/`FAIL` per item with its source and exits non-zero on any `FAIL` (68 checks in Tier A/B). `python tools/check_numbers.py --md-table` emits a stable Markdown table; `--json` emits machine-readable output. Tier A recomputes from CSV/JSON without reading reports; Tier B checks canonical report tokens, the 10 shipped figure files (600 dpi / IEEE print width), the absence of local absolute paths and legacy markers, and that only manuscript-result files ship. Manuscript-string checks (Tier C/D) are reported as `N/A` because drafts are not distributed.
 
 **2) Re-plot Figures 1–4**
 
 ```bash
 python -m pip install -r requirements.txt
-python src/make_figures_1.43.py
+python src/make_figures_1.44.py
 ```
 
 PNG outputs are byte-identical to `results/figures/fig1.png`–`fig4.png`; regenerated PDFs differ only in the embedded `CreationDate` metadata.

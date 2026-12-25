@@ -1,6 +1,6 @@
 # data/ —— 什么在这里，什么不在这里
 
-本目录对应论文 v3 1.43（*Sea-State Conditioning Cannot Be Tested on a Low-Wind SAR Archive: Bounds From Labels and Physics*）的数据契约。
+本目录对应论文 v3 1.45（*Sea-State Conditioning Cannot Be Tested on a Low-Wind-Label SAR Oil-Spill Archive: Bounds from Labels and Physics*）的数据契约。
 
 ## 已随仓库分发（可直接复算）
 
@@ -36,7 +36,7 @@ results/tables/patch_index/ 的文件名即为产品名
 2. `20190104T155638_20190104T155703_025330_02CD9D_AC3C`（4.13 m s⁻¹，n_oil = 4，Δσ⁰ = −4.24 dB）
 3. `20190324T035850_20190324T035915_015491_01D05D_576D`（17.03 m s⁻¹，n_oil = 0，Δσ⁰ = undefined）
 
-Fig.5 的 PNG/PDF 已随 `results/figures/` 发布，与论文 `figures_1.43/fig5.*` 逐字节一致；其定标对比度可由 `results/tables/panel_contrast.json` 离线复算。
+Fig.5 的 PNG/PDF 已随 `results/figures/` 发布，与论文 `figures_1.44/fig5.*` 逐字节一致；其定标对比度可由 `results/tables/panel_contrast.json` 离线复算。
 
 ## Open-Meteo 风值缓存（已剔除）
 
