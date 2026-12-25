@@ -398,7 +398,9 @@ def b_tokens():
 def no_abs_paths_in_release():
     skip_ext = (".pdf", ".png", ".jpg", ".jpeg", ".zip", ".gz", ".pyc", ".xlsx")
     bad = []
-    for dp, _, fns in os.walk(ROOT):
+    for dp, dirs, fns in os.walk(ROOT):
+        # 发布包文本不含版本库元数据；.git 内是二进制对象，按文本读会误报
+        dirs[:] = [d for d in dirs if d not in (".git", ".hg", ".svn")]
         for fn in fns:
             rel = os.path.relpath(os.path.join(dp, fn), ROOT).replace("\\", "/")
             if fn.endswith(skip_ext):
