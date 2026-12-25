@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.venv_pairs/
+.ipynb_checkpoints/
+*.docx
+~$*
+.DS_Store
+data/raw/
+results/_history/
+results/_rebuild/
+results/cache/*
+!results/cache/om_manifest.json

@@ -1,0 +1,15 @@
+item,param,value
+mu_oil,,-28.579669
+sd_oil,,1.903324
+mu_clean,,-26.544926
+sd_clean,,3.430079
+f1_max_at_measured,,0.635759
+A_upper,da=0.02,0.003528
+A_upper,da=0.04,0.007055
+A_upper,da=0.06,0.010583
+A_upper,da=0.08,0.014108
+A_upper,da=0.12,0.021153
+sd_f1,n=30,0.101100
+sd_f1,n=60,0.070668
+sd_f1,n=120,0.051066
+sd_f1,n=300,0.031288

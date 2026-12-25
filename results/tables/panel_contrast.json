@@ -1,0 +1,59 @@
+{
+  "column": "sigma0_db_p10",
+  "min_valid": 0.9,
+  "verdict": "SIGN_FLIPS",
+  "note": "Δσ⁰ 在三面板间**符号翻转**（0.90 / -4.24 dB）：低风端的符号不可解释，图注与正文都必须写明这一点，不能写 appearance similar。 海面 p10 跨 4.2 dB：低风面板的'暗'主要来自无风而非油膜。",
+  "panels": [
+    {
+      "scene": "20191015T035216_20191015T035241_029464_035A19_207B",
+      "index": "results\\tables\\patch_index\\patch_index_207B.csv",
+      "n_rows": 3882,
+      "n_dropped_valid": 0,
+      "n_dropped_artifact": 864,
+      "n_oil": 27,
+      "n_sea": 2991,
+      "sea_p10": -27.746,
+      "oil_p10": -26.844,
+      "sea_med": -25.725,
+      "oil_med": -24.779,
+      "d_p10": 0.9019999999999975,
+      "d_med": 0.9460000000000015,
+      "wind": 0.41,
+      "in_local": true
+    },
+    {
+      "scene": "20190104T155638_20190104T155703_025330_02CD9D_AC3C",
+      "index": "results\\tables\\patch_index\\patch_index_AC3C_full.csv",
+      "n_rows": 3927,
+      "n_dropped_valid": 0,
+      "n_dropped_artifact": 14,
+      "n_oil": 4,
+      "n_sea": 3909,
+      "sea_p10": -23.533,
+      "oil_p10": -27.772,
+      "sea_med": -19.475,
+      "oil_med": -25.752499999999998,
+      "d_p10": -4.238999999999997,
+      "d_med": -6.277499999999996,
+      "wind": 4.13,
+      "in_local": true
+    },
+    {
+      "scene": "20190324T035850_20190324T035915_015491_01D05D_576D",
+      "index": "results\\tables\\patch_index\\patch_index_015491.csv",
+      "n_rows": 3927,
+      "n_dropped_valid": 0,
+      "n_dropped_artifact": 1005,
+      "n_oil": 0,
+      "n_sea": 2922,
+      "sea_p10": -27.529,
+      "oil_p10": null,
+      "sea_med": -25.5135,
+      "oil_med": null,
+      "d_p10": null,
+      "d_med": null,
+      "wind": 17.03,
+      "in_local": true
+    }
+  ]
+}

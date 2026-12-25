@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this code or the derived tables, please cite the manuscript."
+authors:
+  - family-names: "Li"
+    given-names: "Hua"
+    affiliation: "School of Geography and Information Engineering, China University of Geosciences (Wuhan)"
+  - family-names: "Zhang"
+    given-names: "Bin"
+    affiliation: "School of Geography and Information Engineering, China University of Geosciences (Wuhan)"
+  - family-names: "Wang"
+    given-names: "Ling"
+    affiliation: "School of Geography and Information Engineering, China University of Geosciences (Wuhan)"
+title: "Sea-State Conditioning Cannot Be Tested on a Low-Wind SAR Archive: Bounds From Labels and Physics"
+version: "1.1.0"
+date-released: "2026-12-25"
+license: MIT
