@@ -1,47 +1,22 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""detectability_probe.py —— 两箱对比到底能不能检出？（零下载、零影像）
+r"""detectability_probe.py —— 两箱对比到底能不能检出（零下载、零影像）
 
-为什么需要它
-------------
-物理箱界核算后只剩 2 箱（0–3 与 3–8 m/s，全池油块 336 / 902）。样本量够，但
-**信号可能不够**：`G2′` 要测的 `A(base)` 来自「清洁海面与油膜对风的敏感度之差」
+物理箱界核算后只剩 2 箱（0–3 与 3–8 m/s，油块 336/902）。样本够但信号可能不够：
+Δμ ≈ (a_c − a_o)·Δw，若 (a_c−a_o) 只有 0.02—0.10 dB/(m/s)、Δw≈4，则 Δμ 仅 0.1—0.4 dB，
+而块间 σ⁰ 散度 1.5—2.7 dB → G2′ 必判 DEGENERATE，白花 78—194 GB 下载。
 
-    Δμ(两箱之差) ≈ (a_c − a_o) · Δw
+三问（纯算术）
+1. 分离度：油片与清洁片 σ⁰ 分布差（用现有 patch 实测拟合）
+2. 上界 A_upper：允许每箱各取最优阈值时 F1 在 0–3 与 3–8 间的最大落差，≥ 任何可实现 base 臂
+3. 噪声地板：给定每箱块数与块级正例率下 F1 的抽样 sd
+判定：A_upper < 2×sd(F1) → 即使下满全池也测不出，是两箱物理差异本身小于噪声，不是样本量问题。
 
-若 `(a_c − a_o)` 只有 0.02—0.10 dB/(m/s)，两箱 Δw≈4，则 Δμ 只差 0.1—0.4 dB，
-而块间 σ⁰ 散度有 1.5—2.7 dB。这时 `A(base)` 可能小到与 F1 的抽样噪声同量级 →
-`G2′` 必然判 DEGENERATE，白花 78—194 GB 下载。
-
-本脚本回答三个问题，全部是纯算术
---------------------------------
-1. **分离度**：油片与清洁片的 σ⁰ 分布差多少（用现有 patch 实测拟合）；
-2. **上界**：若允许**每个箱各自取最优阈值**（这对 base 臂已是慷慨的放松），
-   F1 在 0–3 与 3–8 之间最多能差多少 —— 记为 `A_upper`，它 ≥ 任何可实现 base 臂的落差；
-3. **噪声地板**：在给定每箱块数与块级正例率下，F1 的抽样标准差是多少。
-
-判定：若 `A_upper < 2 × sd(F1)`，则**即使下满全池，两箱对比也测不出来**——
-这不是样本量问题，是两箱的物理差异本身小于噪声。
-
-**明确不做什么**：不重跑「σ⁰ ~ 风」的横截面回归。那条路已三版全负（报告 §4.17：
-非风基线差 5—7 dB 压过风速信号），再跑一遍只是把同一个失败重演。本脚本直接把
-`(a_c − a_o)` 当**扫描参数**，看它要多大才够被检出——反解出「要求」而非「估计」。
-
-输入（二选一）
---------------
-  --index patch_index_*.csv    patch 级（默认；正例数由数据实测并打印，油侧 sd 估计不稳，已告警）
-  --blocks block_index.csv     块级（正例 13 个，更不稳；仅作对照）
-
-用法
-----
-  python detectability_probe.py --index "..\\results\\patch_index_*.csv"
-  python detectability_probe.py --index "..\\results\\patch_index_*.csv" --prevalence 0.37
-  python detectability_probe.py --blocks ..\\results\\block_index.csv
-
-输出
-----
-  results/detectability_probe.txt
-  results/detectability_probe.csv
+不做：不重跑「σ⁰~风」横截面回归（三版全负，非风基线差 5—7 dB 压过信号）；把 (a_c−a_o)
+当扫描参数，反解「要求」而非「估计」。
+输入 --index（patch 级，默认）或 --blocks（块级，正例仅 13，作对照）
+用法  python detectability_probe.py --index "..\results\patch_index_*.csv" [--prevalence 0.37]
+输出  results/detectability_probe.txt、results/detectability_probe.csv
 """
 from __future__ import annotations
 
@@ -56,7 +31,7 @@ import sys
 
 
 def _rel_path(p):
-    """对外展示路径统一相对项目根（物理条件化感知/），避免输出机绝对盘符。"""
+    """对外展示路径统一相对包根（脚本上两级的目录），避免输出机绝对盘符。"""
     s = str(p)
     if not os.path.isabs(s):
         return s.replace("\\", "/")

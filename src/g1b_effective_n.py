@@ -1,42 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""g1b_effective_n.py —— G1b 门槛的功效核算与景级聚类有效样本量
+r"""g1b_effective_n.py —— G1b 门槛的功效核算与景级聚类有效样本量
 
-回答两个问题（都零下载，只读已有对表）
---------------------------------------
-1) 现有对池里，**景级聚簇有多严重**？——对数不等于独立样本数。
-2) 门槛该是多少？——由下游检验（配对可分性，精确二项）反解，而不是拍一个 500。
+回答两问（零下载，只读已有对表）：景级聚簇有多严重（对数 ≠ 独立样本数）；门槛该是多少
+（由下游精确二项检验反解，不拍 500）。
 
-判定规则（与 G1b_下游检验与门槛清算_v1.md §四一致，写死）
-----------------------------------------------------------
-  N_min_worst = n_req(δ) × DEFF_worst        DEFF_worst = Σ_s d_s² / Σ_s d_s
-  N_min_best  = n_req(δ) × 1
-  判 PASS ⇔ N_qual_worst ≥ N_min_worst ；同时并列报最好界
+判定（预登记，写死）
+  N_min_worst = n_req(δ) × DEFF_worst，DEFF_worst = Σ_s d_s² / Σ_s d_s；N_min_best = n_req(δ)
+  判 PASS ⇔ N_qual_worst ≥ N_min_worst，同时并报最好界
+  c = min{k: P(X≥k|p=0.5) ≤ α/2}；n_req = min{n: P(X≥c|p=0.5+δ) ≥ 目标功效}（精确二项，不用正态）
 
-其中 d_s 是景 s 在合格对里出现的次数，n_req 由**精确二项**给出（不用正态近似）：
-  c = min{ k : P(X≥k | p=0.5) ≤ α/2 }            （双侧 α）
-  Power(n) = P(X ≥ c | p = 0.5+δ)
-  n_req = min{ n : Power(n) ≥ 目标功效 }
-
-偏差与限制（脚本会一起打印）
-----------------------------
-1) 过滤条件与 g1b_interval_criterion.py 完全相同，否则两处对数对不上：
-   Δw = |wind_a − wind_b| × --dw-shrink ≥ --dw-min 且 center_km ≤ --max-km。
-2) N_qual_worst / N_qual_best 由 g1b_interval_criterion.py 给出，本脚本不重算
-   （那是另一件事：q 的角点积分）。默认取其实测值 284 / 473。
-3) DEFF 取 ρ=1（景内完全相关）的**数学上界**，比真实值保守；真实 DEFF 要等模型
-   输出到位后由景级 bootstrap 给。判定用最坏界，与区间判据的纪律一致。
-4) 扩池会抬高 DEFF（同一景被更多对子共享），故脚本给出的扩池倍率是**乐观下界**。
-
-用法
-----
-  python g1b_effective_n.py --pairs ..\\results\\revisit_pairs_dw0.csv
-  python g1b_effective_n.py --pairs ..\\results\\revisit_pairs_dw0.csv ^
-      --delta 0.10 --power 0.80 --n-qual-worst 284 --n-qual-best 473
-
-输出
-----
-  results/g1b_effective_n.txt
+偏差与限制（脚本一并打印）
+1. 过滤条件须与 g1b_interval_criterion.py 完全相同，否则两处对数对不上
+   （Δw = |wind_a−wind_b|×--dw-shrink ≥ --dw-min 且 center_km ≤ --max-km）
+2. N_qual_worst/best 取自 g1b_interval_criterion.py 实测（默认 284 / 473），本脚本不重算
+3. DEFF 取 ρ=1 的数学上界，偏保守；真实 DEFF 待模型输出后由景级 bootstrap 给；判定用最坏界
+4. 扩池会抬高 DEFF，故给出的扩池倍率是乐观下界
+用法  python g1b_effective_n.py --pairs ..\results\revisit_pairs_dw0.csv [--delta 0.10 --power 0.80]
+输出  results/g1b_effective_n.txt
 """
 from __future__ import annotations
 
@@ -49,7 +30,7 @@ from collections import Counter
 
 
 def _rel_path(p):
-    """对外展示路径统一相对项目根（物理条件化感知/），避免输出机绝对盘符。"""
+    """对外展示路径统一相对包根（脚本上两级的目录），避免输出机绝对盘符。"""
     s = str(p)
     if not os.path.isabs(s):
         return s.replace("\\", "/")

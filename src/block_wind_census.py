@@ -1,53 +1,24 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""block_wind_census.py —— 块级格点风普查（不碰影像）
+r"""block_wind_census.py —— 块级格点风普查（零影像）
 
-为什么必须做
-------------
-我们此前把「一景」当成「一个风速」，风带普查用的是整帧标量 `wind_ms` / `w_t0_ms`。
-实测两景证明这个假设不成立：
+动机：整帧标量风不成立（AC3C 帧风 4.13 而块级 1.34/2.0；015491 帧风 17.03 而块级 7.46，
+帧内极差 17.38），故「1,249 油块中 99.1% 在 8 m/s 以下」必须用块级风重算。
 
-    景 AC3C   ：wind_ms = 4.13，而块级格点风 1.34 / 2.0 / 2.0
-    景 015491 ：wind_ms = 17.03，而块级格点风 7.46（帧内极差 17.38）
+流程
+1. 读 pangaea_980773_meta.tsv，按 (Sentinel_ID, patch_name) 归块、四角定块中心
+2. 由产品名解析过境 UTC，块中心量化 0.25°，批量取 Open-Meteo(ERA5) 10 m 风，顺带记 elevation
+3. 按风带统计块数/油块数/无油块数，并报每景覆盖几个风带
 
-`patch_wind_grid.py` 的源码里本来就写着「整帧标量会引入污染，配对必须用
-wind_grid_ms」——我们在风带普查时用错了列。于是「1,249 个油块中 99.1% 在
-8 m/s 以下」这条统计**口径不成立，必须用块级风重算**。
+判读（先写死）
+  高风段油块 ≥ 门槛 → 低风结论是口径假象，边界结论撤回，用 PANGAEA 自身即可跨带审计
+  高风段仍 < 门槛 → 低风属实，仅更新数字，终判保留
+  海面格点也跨多带 → 风带应按块而非景定义
+限制（随结果报）：elevation 只是陆地代理，只标不计权；ERA5 0.25° 平滑小尺度风、非 SAR 面风；
+抓取需联网，缓存后重跑不再消耗请求。
 
-本脚本做什么
-------------
-1. 读 `pangaea_980773_meta.tsv`，按 `(Sentinel_ID, patch_name)` 归并成块，取四角
-   坐标算块中心（与 `build_blocks.py` 同一套归并规则）；
-2. 从产品名解析过境 UTC（复用 `patch_wind_grid.py` 的 `scene_utc`/`nearest_hour`）；
-3. 把块中心量化到 0.25° 格点，按格点批量向 Open-Meteo（ERA5 存档）取 10 m 风速；
-4. 给每个块配一个**当地风**，顺带记下该格点的 `elevation`（陆地代理）；
-5. 按风带统计块数 / 油块数 / 无油块数，并报**每个景的块覆盖了几个风带**。
-
-判读规则（先写死，看到数不得改）
---------------------------------
-  高风段油块 ≥ 每箱门槛  → 之前的低风结论是口径造成的假象 ⇒ 边界结论撤回，
-                            用 PANGAEA 自身即可做跨风带审计，不必换数据集
-  高风段仍 < 门槛        → 低风是真事实，只是数字要改 ⇒ 终判保留、数字更新
-  海面格点也跨多带       → 风带应按**块**而非**景**定义 ⇒ 分箱口径升级
-
-三条必须随结果一起报的限制
---------------------------
-· `elevation` 只是陆地**代理**（海平面陆地会被漏判），本脚本只标不计权；
-· ERA5 0.25°（≈25 km）会平滑小尺度风场，10 m 风也不是 SAR 面风；
-· 抓取需要联网；缓存后重跑不再消耗请求。
-
-用法
-----
-  python block_wind_census.py --dry-run                    # 只报要做多少次请求
-  python block_wind_census.py                              # 真实抓取 + 普查
-  python block_wind_census.py --self-test                  # 合成数据，不联网
-  python block_wind_census.py --bin-edges "3,8,12,16" --target-pos 30
-
-输出
-----
-  results/block_wind.csv              逐块：场景风 / 格点风 / elevation / 标签 / 格点
-  results/block_wind_census.txt       每箱块数、跨带统计、判读
-  results/_om_cache/*.json            Open-Meteo 原始缓存（可删，重跑会重建）
+用法  --dry-run 只报请求数 | 默认抓取+普查 | --self-test 合成数据 | --bin-edges "3,8,12,16"
+输出  results/block_wind.csv、results/block_wind_census.txt、results/_om_cache/*.json（可删）
 """
 from __future__ import annotations
 
@@ -65,7 +36,7 @@ import urllib.request
 
 
 def _rel_path(p):
-    """对外展示路径统一相对项目根（物理条件化感知/），避免输出机绝对盘符。"""
+    """对外展示路径统一相对包根（脚本上两级的目录），避免输出机绝对盘符。"""
     s = str(p)
     if not os.path.isabs(s):
         return s.replace("\\", "/")
@@ -263,8 +234,7 @@ def main():
 
     man = args.manifest
     if not man:
-        cand = os.path.join(here, "..", "..", "风历程条件化", "download-data",
-                            "results", "download_manifest.csv")
+        cand = os.path.join(here, "..", "data", "refs", "download_manifest.csv")
         man = cand if os.path.exists(cand) else ""
     winds_scene = read_manifest(man)
 
@@ -388,7 +358,7 @@ def main():
             short.append(b + 1)
         L.append(f"{b+1:3d}   {lo:6.2f}—{hi:6.2f}   {bin_of[b][0]:6d}   "
                  f"{bin_of[b][1]:5d}   {bin_of[b][2]:5d}   {ok}")
-    # 1.20 新增：把「above 8 m/s 高风端标签供给」直接落成脚本输出（原为读者从分带表相减推算），
+    # 直接输出「above 8 m/s 高风端标签供给」，省去从分带表相减推算，
     # 供论文 §V 归因句「82 labelled oil-free blocks but only 14 labelled oil blocks」溯源。
     # 分带口径为 w > edges[b] 才进下一箱，故 8 m/s 以上的箱从 edges.index(8.0)+1 起。
     if 8.0 in edges:
@@ -442,7 +412,7 @@ def main():
         cnt = {}
         for s, bs in span.items():
             k = len(bs)
-            cnt[k] = cnt.get(k, 0) + 1      # v1.1 修：原为 setdefault，只建键不计数
+            cnt[k] = cnt.get(k, 0) + 1      # 不能用 setdefault：那只建键不计数
         L.append("")
         L.append("--- 每个景的块覆盖了几个风带 ---")
         n_sc = sum(cnt.values())

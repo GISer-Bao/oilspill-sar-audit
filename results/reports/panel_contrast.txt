@@ -1,9 +1,0 @@
-=== Fig.5 三面板实测对比度（sigma0_db_p10，入样 valid_ratio≥0.9 且 artifact_flag=0）===
-panel scene                                          wind n_oil n_sea   sea_p10   oil_p10     d_p10
-(a)  _029464_035A19_207B                            0.41    27  2991    -27.75    -26.84      0.90
-(b)  _025330_02CD9D_AC3C                            4.13     4  3909    -23.53    -27.77     -4.24
-(c)  _015491_01D05D_576D                           17.03     0  2922    -27.53 undefined undefined
-
-判读：SIGN_FLIPS
-      Δσ⁰ 在三面板间**符号翻转**（0.90 / -4.24 dB）：低风端的符号不可解释，图注与正文都必须写明这一点，不能写 appearance similar。 海面 p10 跨 4.2 dB：低风面板的'暗'主要来自无风而非油膜。
-⚠ 有面板 n_oil < 3，点估计不稳定；图注须给 n。

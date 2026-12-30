@@ -1,45 +1,23 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""cantarell_band_census.py —— Cantarell 的风带容量 + 油/海对比度斜率（零影像）
+r"""cantarell_band_census.py —— Cantarell 风带容量 + 油/海对比度斜率（零影像）
 
-为什么值得跑这一趟
-------------------
-Cantarell 的 67 列特征表里，**每个油多边形自带一对「油（FG）vs 海（BG）」辐射统计**。
-配上从 `IMG_FNAME` 提取的秒级 UTC 与 ERA5 格点风，就能直接算出
+特征表每个油多边形自带 FG(油) vs BG(海) 辐射统计，配 IMG_FNAME 解析的 UTC 与 ERA5 格点风：
+Δ = FG_mean − BG_mean（dB，油通常更暗），Δ~风斜率 ≈ −(a_c − a_o)，正是 G1b 一直估不出的量。
 
-    对比度 Δ = FG_mean − BG_mean（dB，油通常更暗 ⇒ 负）
-    Δ 随风的斜率 ≈ −(a_c − a_o)
+回答三件事
+1. 容量：385 个多边形按风带分，每箱是否够（默认门槛 30）
+2. 信号：每风带的 Δ 中位与 IQR
+3. 斜率：Δ~风回归 + 95% CI，对照 0.20—0.31（可检出所需）与 0.01—0.04（油膜阻尼合理量级）
 
-而 `a_c − a_o` 正是本课题从 G1b 一路卡到现在**估不出来**的那个量——此前只能用
-「合理值 0.01—0.04」推测。**这一步不需要下任何影像**（CSV 只有几百 KB）。
+口径与限制（随结果报）
+· 风速是图级（一景一时刻一值），斜率只能在图间估；图内去均值会把风的信息全消掉
+· 故先按图取 Δ 中位，再跨 173 图回归，样本单位是图，不是多边形
+· CLASSE 须分层（SEEPAGE SLICK 等天然渗漏 ≠ 事故溢油），默认报全量与分层两张表
+· FG/BG 是表内窗口统计、非我们复算，与 PANGAEA 块级 σ⁰ 不同源，不可混比
 
-本脚本回答三件事
-----------------
-1. **容量**：385 个多边形按风带分，每箱够不够（门槛默认 30）；
-2. **信号**：每风带的 Δ 中位与 IQR —— 物理差异在不在；
-3. **斜率**：Δ~风 的回归系数 + 95% CI，与两个参照比：
-   - `0.20—0.31`：我们 `G2′` 判定里"可检出所需"的量级
-   - `0.01—0.04`：油膜阻尼的合理量级
-   若实测落在后者附近，说明 Cantarell 也救不了；落在前者附近，说明 B 路线真的能做。
-
-口径与限制（须随结果一起报）
-----------------------------
-· 风速是**图（image）级**的：一景一个时刻 ⇒ 一景一个格点风。故斜率只能在**图间**估，
-  不能在图内估（图内风速恒定，去均值会把风的信息全部消掉——这是本轮踩过的坑）；
-· 因此先按图聚合：每图取 Δ 的中位，再跨 173 个图回归；样本单位是图，不是多边形；
-· `CLASSE` 必须分层（`SEEPAGE SLICK` 等天然渗漏与事故溢油物理不同），默认只报全量与分层两张表；
-· FG/BG 是特征表里给的窗口统计，**不是我们复算的**；与 PANGAEA 的块级 σ⁰ 不同源，不可混比。
-
-用法
-----
-  python cantarell_band_census.py --csv ..\\data\\Oil_Stats_manual_windows_16bits_800x600.csv --dry-run
-  python cantarell_band_census.py --csv ..\\data\\Oil_Stats_manual_windows_16bits_800x600.csv
-  python cantarell_band_census.py --self-test
-
-输出
-----
-  results/cantarell_band_census.txt
-  results/cantarell_polys.csv      逐多边形：图名/时刻/风/风带/Δ/类别
+用法  python src/cantarell_band_census.py --csv ..\data\Oil_Stats_manual_windows_16bits_800x600.csv [--dry-run]
+输出  results/cantarell_band_census.txt、results/cantarell_polys.csv（逐多边形明细）
 """
 from __future__ import annotations
 
@@ -60,7 +38,7 @@ from block_wind_census import (CELL, CELLS_PER_REQ, om_fetch_cells,  # noqa: E40
 
 
 def _rel_path(p):
-    """对外展示路径统一相对项目根（物理条件化感知/），避免输出机绝对盘符。"""
+    """对外展示路径统一相对包根（脚本上两级的目录），避免输出机绝对盘符。"""
     s = str(p)
     if not os.path.isabs(s):
         return s.replace("\\", "/")

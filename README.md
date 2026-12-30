@@ -1,84 +1,63 @@
 # oilspill-sar-audit
 
-## Purpose
+Feasibility audit of the Sentinel-1 SAR oil-spill archive PANGAEA 980773: before training a
+wind-conditioned detector, can this archive support the comparison it would be tested on?
+No detector is trained, no imagery is needed, and every number recomputes from `results/`
+(result → file → script: `docs/REPRODUCIBILITY.md`).
 
-Data and code released for Hua Li, Bin Zhang, and Ling Wang, *Sea-State Conditioning Cannot Be Tested on a Low-Wind-Label SAR Oil-Spill Archive: Bounds from Labels and Physics* (submitted to **IEEE Geoscience and Remote Sensing Letters**, manuscript v3 1.45; shipped figures match `figures_1.44/`).
+## What it measured
 
-The purpose of this directory is to make every number, table, and figure in the letter reproducible from the derived tables shipped here, without downloading the original Sentinel-1 imagery. Only results that support the letter's claims are included; internal exploratory checks and parameter-sweep outputs are excluded. `REPRODUCIBILITY.md` gives the claim-by-claim mapping from the manuscript to its authoritative files and generators.
+| Question | Answer |
+|---|---|
+| Annotated at what wind? | **99.0% of oil blocks below 8 m s⁻¹**; only 14 oil blocks (82 oil-free) at or above → two usable bands |
+| Can 1 dB similarity and a 3 m s⁻¹ wind difference coexist? | 535 qualifying pairs over 465 scenes; DEFF 4.67, n_eff 114.6; 929 pairs needed where 199 would do, 284 at the worst corner |
+| Is the two-band contrast detectable? | Δμ 2.035 dB, F1_max 0.636, swing `A_upper = 0.1764 × Δa`, against F1 noise 2 sd(F1) = 0.06–0.20 |
+| A second region? | Cantarell, 385 polygons / 24 images: image-level OLS **+0.2718 ± 0.0472 dB/(m s⁻¹)** |
+| A three-scene figure? | 0.41 / 4.13 / 17.03 m s⁻¹ → Δσ⁰ +0.90 / −4.24 / undefined dB: the sign flips |
+| A third corpus? | NOAA MPSR, 752 Sentinel-1 reports: 54 (7.18%) above 8 m s⁻¹, none above 12 |
 
-## Directory structure
-
-71 files, ~24 MB:
+## Contents
 
 ```
-.
-├── README.md                     this file: purpose, layout, use cases, usage
-├── REPRODUCIBILITY.md            result → key values → authoritative files → generator
-├── CITATION.cff                  citation metadata
-├── LICENSE                       MIT (code), CC-BY-4.0 (text and figures)
-├── requirements.txt              Python dependencies for re-plotting and table rebuilding
-├── .gitignore
-├── .github/workflows/audit.yml   runs the gate on every push/PR
-├── tools/
-│   └── check_numbers.py          standard-library reproducibility gate (Tier A/B)
-├── data/
-│   ├── README.md                 data contract, download routes, unshipped inputs
-│   └── refs/                     3 public input files (PANGAEA metadata + README, Cantarell feature table)
-├── src/                          16 analysis and figure scripts
-└── results/
-    ├── figures/                  fig1–fig5, each as .png and .pdf (10 files, identical to figures_1.44/)
-    ├── tables/                   10 canonical CSV/JSON derived tables
-    │   └── patch_index/          16 per-scene patch index CSVs
-    ├── reports/                  6 canonical human-readable reports quoted by the letter
-    └── cache/
-        └── om_manifest.json      deterministic Open-Meteo re-fetch list
+data/refs/        PANGAEA metadata + README, Cantarell feature table
+results/figures/  fig1-fig5 (.png + .pdf, 600 dpi)
+results/tables/   12 canonical tables + patch_index/ (16 scene files)
+results/reports/  2 reports without a CSV counterpart
+src/              14 scripts
+docs/             REPRODUCIBILITY.md: result → values → files → generator
 ```
 
-Scripts in `src/` resolve `../data` and `../results` relative to the repository root. Files inside canonical reports and `results/tables/panel_contrast.json` quote paths in the author's workspace layout (`results/<file>.csv`, `data/<file>.csv`); in this repository they map to `results/tables/<file>.csv` and `data/refs/<file>.csv`. All numeric values are identical.
+Scripts by job — scenes and wind: `pick_scenes.py`, `find_revisit_pairs.py`, `block_wind_census.py`;
+criteria and power: `g1b_interval_criterion.py`, `g1b_effective_n.py`, `detectability_probe.py`;
+cross-region and third corpus: `cantarell_band_census.py`, `export_cantarell_points.py`,
+`mpsr_global_wind_census.py`; figures and indices: `panel_contrast.py`, `grd_fetch.py`,
+`grd_to_patches.py`, `make_patch_index.py`; asset gate: `check_assets.py`.
 
-## Use cases
-
-- **Audit the manuscript numbers**: re-derive every quantitative claim of the abstract, §I–§IV, Tables I–II, and Figs. 1–5 directly from the shipped CSV/JSON, offline.
-- **Reproduce the figures**: re-plot Figs. 1–4 at IEEE print size (600 dpi, 8 pt type) and verify byte-identical PNGs; re-derive the Fig. 5 panel statistics and the 24 Cantarell regression points.
-- **Rebuild derived tables**: regenerate block wind, patch detectability, and pair-graph statistics from the public inputs in `data/refs/`.
-- **Integrate into CI**: `audit.yml` runs the same gate on every push/PR and fails on any mismatch.
-
-## How to use
-
-Run all commands from the repository root.
-
-**1) Check every number (no third-party packages required)**
-
-```bash
-python tools/check_numbers.py
-```
-
-The gate prints `PASS`/`FAIL` per item with its source and exits non-zero on any `FAIL` (68 checks in Tier A/B). `python tools/check_numbers.py --md-table` emits a stable Markdown table; `--json` emits machine-readable output. Tier A recomputes from CSV/JSON without reading reports; Tier B checks canonical report tokens, the 10 shipped figure files (600 dpi / IEEE print width), the absence of local absolute paths and legacy markers, and that only manuscript-result files ship. Manuscript-string checks (Tier C/D) are reported as `N/A` because drafts are not distributed.
-
-**2) Re-plot Figures 1–4**
+## Run
 
 ```bash
 python -m pip install -r requirements.txt
-python src/make_figures_1.44.py
-```
-
-PNG outputs are byte-identical to `results/figures/fig1.png`–`fig4.png`; regenerated PDFs differ only in the embedded `CreationDate` metadata.
-
-**3) Re-derive the 24 Cantarell regression points and Fig. 5 panel contrasts (optional)**
-
-```bash
-python src/export_cantarell_points.py
-python src/panel_contrast.py --scenes 207B AC3C 015491
-```
-
-**4) Rebuild derived tables into an isolated directory (optional)**
-
-```bash
-python src/block_wind_census.py --meta data/refs/pangaea_980773_meta.tsv --outdir results/_rebuild --cache-dir results/_rebuild/_om_cache
+python src/check_assets.py                     # artifacts, 600 dpi figures, no absolute paths
 python src/detectability_probe.py --index "results/tables/patch_index/*.csv" --outdir results/_rebuild
-python src/g1b_effective_n.py --pairs results/tables/revisit_pairs_dw0.csv --outdir results/_rebuild
+python src/g1b_interval_criterion.py --pairs results/tables/revisit_pairs_dw0.csv --outdir results/_rebuild
+python src/panel_contrast.py --scenes 207B AC3C 015491      # the three Fig. 5 panels
 ```
 
-`block_wind_census.py` fetches Open-Meteo winds over the network (`results/cache/om_manifest.json` records the deterministic 62-chunk request list); offline re-computation of all other numbers needs no network access.
+- Builders default to `--outdir results/`; use `results/_rebuild` (git-ignored) to keep shipped
+  tables intact. `panel_contrast.py` has no `--outdir` and writes its two files in place.
+- Network is needed only by `block_wind_census.py`, `mpsr_global_wind_census.py` and `grd_fetch.py`;
+  `g1b_effective_n.py` runs a minute or more, silently.
+- Scripts resolve paths from their own location, so they run from any directory. No absolute path is
+  stored in the repository.
 
-To re-plot Fig. 5 from the original Sentinel-1 SAFE products, the unshipped `preview/quick-look.png` and `preview/map-overlay.kml` are required; `data/README.md` lists the exact products and download routes.
+## Known gaps
+
+- Table III by band: `pairs_feasibility_predicted.csv` is not shipped; the 284.4 total is
+  recomputable from `results/tables/g1b_interval_criterion.csv`.
+- Fig. 5 pixels: re-rendering needs the 16 SAFE quick-looks and `map-overlay.kml`; panel statistics
+  are unaffected. NOAA MPSR raw zips and per-product geolocation grids are likewise not shipped.
+
+## Licence
+
+Code MIT; text and figures CC-BY-4.0; third-party data keep their own licences (`data/README.md`).
+Citation metadata: `CITATION.cff`.

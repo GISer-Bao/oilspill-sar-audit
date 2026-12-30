@@ -1,39 +1,19 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""grd_fetch.py —— 按 Sentinel_ID 从 Copernicus Data Space 下载原始 GRD（研究计划 v3 §3.6.1）
+r"""grd_fetch.py —— 按 Sentinel_ID 从 Copernicus Data Space 下载原始 GRD
 
-为什么需要这一步
-----------------
-PANGAEA 的 jpg 是 `I_N = 255/(1+exp(-(I-β)/α))` 的逐产品 sigmoid 拉伸（ESSD §2.1），
-绝对 σ⁰ 丢失且跨景不可比。要算 1 dB / 0.5 dB 判据，必须回到原始 GRD 自己定标。
-数据集明确支持"自行预处理"：元数据表给了 Sentinel_ID 与四角经纬度。
+为什么：PANGAEA 的 jpg 是逐产品 sigmoid 拉伸（ESSD §2.1），绝对 σ⁰ 丢失且跨景不可比，
+要算 1 dB / 0.5 dB 判据必须回原始 GRD 自己定标。
 
-前置
-----
-1. 注册 Copernicus Data Space Ecosystem 账号（免费）：https://dataspace.copernicus.eu
-2. 装依赖：pip install requests
-3. 设环境变量（PowerShell）：
-     $env:CDSE_USER = "你的邮箱"
-     $env:CDSE_PASS = "你的密码"
-
-用法
-----
-  # 列出将要下载的产品（不下载）
-  python grd_fetch.py --scenes ..\\results\\pangaea_scenes.csv --limit 5 --dry-run
-
-  # 真下载前 5 景到 data/raw/grd/
-  python grd_fetch.py --scenes ..\\results\\pangaea_scenes.csv --limit 5
-
-  # 按显式清单下载（每行一个 Sentinel_ID）
-  python grd_fetch.py --ids ids.txt --outdir ..\\data\\raw\\grd
+前置：注册 CDSE 免费账号；pip install requests；设 $env:CDSE_USER / $env:CDSE_PASS。
 
 注意
-----
-· 单景 S1 IW GRD 约 0.8—1.5 GB。**先跑 --limit 3~5 验证管线**，别一次拉全量。
-· 已完成的 .zip（>100 MB）会跳过；**未完成的 .part 走 HTTP Range 续传**（1.12 起真正支持，
-  旧版注释"断点续传"属于误称：没有 Range 头，断流会清零重下）。
-· 若返回 401：账号或密码错；403：token 已过期（批量下载耗时长时每景自动刷新）或未在网页端接受条款。
-· token 在每景开始时重新获取：实测批量下载 2 景耗时约 50 分钟，单 token 到第三景已失效返回 403。
+· 单景 S1 IW GRD 约 0.8—1.5 GB，先 --limit 3~5 验证管线，别一次拉全量
+· 已完成 .zip（>100 MB）跳过；未完成 .part 走 HTTP Range 续传（服务端回 200 则从头重下）
+· 401 = 账号/密码错；403 = token 过期（每景开始重取，实测 2 景约 50 分钟即失效）或未接受条款
+
+用法  python grd_fetch.py --scenes ..\results\pangaea_scenes.csv --limit 5 --dry-run
+      python grd_fetch.py --ids ids.txt --outdir ..\data\raw\grd
 """
 from __future__ import annotations
 
@@ -105,8 +85,8 @@ def find_product_id(token: str, name: str):
 def download(token: str, pid: str, dst: str):
     """流式下载，支持 HTTP Range 断点续传。
 
-    1.12 修正：旧版**没有** Range 头，所谓"断点续传"其实是"跳过已完成的 .zip"；
-       一旦断流，重跑会把 .part 清零重下（4 个 .part 曾因此从 400 MiB 反复归零）。
+    做法：取 .part 现有字节数 → `Range: bytes=<n>-` → 206 时以 `ab` 追加；
+       不带 Range 头的写法只是"跳过已完成的 .zip"，一旦断流会把 .part 清零重下；
        现在：取 .part 现有字节数 → `Range: bytes=<n>-` → 206 时以 `ab` 追加；
        若服务端回 200（不支持 Range），则告警并从头重下。
     """

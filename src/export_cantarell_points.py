@@ -1,19 +1,13 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""export_cantarell_points.py —— 导出 cantarell_band_census 的 24 个图级回归点
+r"""export_cantarell_points.py —— 导出 cantarell_band_census 的 24 个图级回归点
 
-cantarell_band_census.py 的图级回归以「原表每幅图的第一条多边形所配格点风」
-为图级风速 x、以该图全部多边形的 Δ 中位为 y。results/cantarell_polys.csv 是按
-(wind, img) 排序写出的，直接读它会拿到每图最小风而非原表首条风，无法复现报告。
-本脚本按原始表行序重建同一组 24 点，落盘 results/cantarell_image_points.csv，
-并用 OLS 断言其复现报告值：
+图级风速 x 取「原表每幅图首条多边形所配格点风」，y 为该图全部多边形 Δ 的中位。
+results/cantarell_polys.csv 按 (wind, img) 排序写出，直接读会拿到每图最小风而非首条风，
+无法复现报告。本脚本按原始表行序重建同一组 24 点并落盘，用 OLS 断言复现报告值：
+    合并 +0.2718 ± 0.0472 (n=24)；≤8 +0.3499 ± 0.0629 (n=19)；>8 +0.2915 ± 0.4227 (n=5)
 
-    合并   +0.2718 ± 0.0472  (n = 24)
-    ≤8    +0.3499 ± 0.0629  (n = 19)
-    >8    +0.2915 ± 0.4227  (n = 5)
-
-用法：
-  python src/export_cantarell_points.py
+用法  python src/export_cantarell_points.py   输出 results/cantarell_image_points.csv
 """
 from __future__ import annotations
 

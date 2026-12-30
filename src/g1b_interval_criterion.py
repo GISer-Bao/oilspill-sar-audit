@@ -1,46 +1,21 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""g1b_interval_criterion.py —— G1b「1 dB 相容性」判据的区间版
+r"""g1b_interval_criterion.py —— G1b「1 dB 相容性」判据的区间版
 
-背景
-----
-旧判据拿**点估计** a 去算期望合格对：合格对 = N_pairs × q(a)，
-其中 q = P(|Δσ⁰| < 1 dB | |Δw| > 3 m/s)，模型 Δσ⁰ ≈ a·Δw + Δr。
-
-问题：a 现在不是点估计，而是区间（GMF/CMOD 先验 + 油膜阻尼因子，四对实测
-+0.112—+0.144 作一致性检验）。用区间中点算一个数，会把"不知道 a"这件事
-藏起来——报出来的是一个假精确的期望对数。
-
-本脚本把判据改成**最坏/最好情形双界**：
-  最坏 = (a 取上界, σ_r 取上界)   ← 风效应最大、残差最大 → 合格对最少
-  最好 = (a 取下界, σ_r 取下界)
-**判定只看最坏情形**：最坏都够 N_min 才判 G1b 过；最好情形只用来报乐观界，
-不得用来"抢救"结论。
+若用点估计 a 算合格对 = N_pairs × q(a)，会把「不知道 a」藏成假精确；故改用双界：
+  最坏 = (a 上界, σ_r 上界)；最好 = (a 下界, σ_r 下界)
+判定只看最坏情形，最好情形只报乐观界、不得用来抢救结论。
 
 公式
-----
-  q(a, σ_r, Δw) = Φ((S − a·Δw)/σ_r) − Φ((−S − a·Δw)/σ_r)，  S = 1 dB
-  N_qual(a, σ_r) = Σ_pairs q(a, σ_r, Δw_pair)      （对实测 Δw 分布求和）
-  N_required_pairs = N_min / q_worst                （反解：要凑够 N_min 需多少对）
+  q = Φ((S−a·Δw)/σ_r) − Φ((−S−a·Δw)/σ_r)，S = 1 dB
+  N_qual = Σ_pairs q；N_required_pairs = N_min / q_worst
 
-两个必须承认的偏差（脚本会打印出来，别忽略）
---------------------------------------------
-1) **Δw 用整帧标量风会高估**。实测四对的格点风 Δw / 标量 Δw 比为
-   6.39/15.91=0.40、12.48/15.84=0.79、7.43/13.94=0.53、12.09/12.99=0.93
-   （中位 0.66）。故 --dw-shrink 默认 0.66，另给 0.40 作悲观情形。
-2) **Δr 按高斯**。配对残差实测 sd 0.41—1.18 dB（四对），但分布未验证近似
-   正态。--inflate-sr 可放大 σ_r 做敏感性（默认 ×1.0）。
-
-用法
-----
-  python g1b_interval_criterion.py --pairs ..\\results\\revisit_pairs_dw0.csv
-  python g1b_interval_criterion.py --pairs ..\\results\\revisit_pairs_dw0.csv ^
-      --a-lo 0.11 --a-hi 0.15 --sr-lo 0.4 --sr-hi 1.2 --n-min 500
-
-输出
-----
-  results/g1b_interval_criterion.txt   判定与分箱表
-  results/g1b_interval_criterion.csv   各角点与各 Δw 分箱的明细
+两个必须承认的偏差（脚本会打印）
+1. Δw 用整帧标量风会高估：实测四对格点/标量比 0.40 / 0.79 / 0.53 / 0.93（中位 0.66），
+   故 --dw-shrink 默认 0.66，另给 0.40 作悲观情形
+2. Δr 按高斯：配对残差实测 sd 0.41—1.18 dB，分布未验证正态，--inflate-sr 可放大做敏感性
+用法  python g1b_interval_criterion.py --pairs ..\results\revisit_pairs_dw0.csv [--a-lo 0.11 --a-hi 0.15 --n-min 500]
+输出  results/g1b_interval_criterion.txt（判定与分箱表）、.csv（各角点明细）
 """
 from __future__ import annotations
 
@@ -52,7 +27,7 @@ import sys
 
 
 def _rel_path(p):
-    """对外展示路径统一相对项目根（物理条件化感知/），避免输出机绝对盘符。"""
+    """对外展示路径统一相对包根（脚本上两级的目录），避免输出机绝对盘符。"""
     s = str(p)
     if not os.path.isabs(s):
         return s.replace("\\", "/")
@@ -179,9 +154,7 @@ def main():
                      "q_mean": round(qb, 4), "n_qual": round(qb * len(sub), 1)})
 
     # 判定（四档：PASS / 临界通过 / 临界不通过 / FAIL）
-    # 「临界」档是判据文档 §三.4 的规定：N_qual 与门槛之差落在 √N_qual 内时，
-    # 判「临界」而不判「通过」。此处为 v1.1 补实现（v1.0 只写了 PASS/FAIL，
-    # 与文档不一致——属「文档与实现漂移」，见 方法学教训与检查表 案例 H）。
+    # 「临界」档：N_qual 与门槛之差落在 √N_qual 内时判「临界」而不判「通过」
     lines.append("")
     lines.append("--- 预登记判定 ---")
     lines.append(f"最坏情形合格对 N_qual = {n_worst:.0f}（门槛 {args.n_min}）")
@@ -195,7 +168,7 @@ def main():
                    f"({sd_worst:.1f}) → G1b 判过。该结论不依赖 a 的具体取值，只依赖区间上界。")
     elif gap >= 0:
         verdict = (f"[临界通过] 最坏情形 {n_worst:.0f} 虽 ≥ {args.n_min}，但差距在泊松波动带 "
-                   f"±{sd_worst:.1f} 内 → 按判据文档 §三.4 记「临界」，**不得写作通过**。")
+                   f"±{sd_worst:.1f} 内 → 按预登记判据记「临界」，**不得写作通过**。")
     elif -gap <= sd_worst:
         verdict = (f"[临界不通过] 最坏情形 {n_worst:.0f} < {args.n_min}，但缺口 {-gap:.0f} "
                    f"在泊松波动带 ±{sd_worst:.1f} 内 → 记「临界不通过」，"

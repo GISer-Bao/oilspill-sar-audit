@@ -1,40 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""pick_scenes.py —— 按"风速跨度 + 过境去重 + 轨向均衡"挑景，而不是按 CSV 顺序
+r"""pick_scenes.py —— 按「风速跨度 + 过境去重 + 轨向均衡」挑景，而非按 CSV 顺序
 
-为什么需要它
-------------
-实测：按 pangaea_scenes.csv 的顺序取前 3 个产品，拿到的是 **AC3C / BBAA / B67E**，
-三者的绝对轨道号都是 **025330**、时刻 15:56:38 / 15:57:03 / 15:57:28 首尾相接
-—— 是**同一次过境被切成三帧**。后果：
+理由：按顺序取前 3 个产品拿到 AC3C/BBAA/B67E，绝对轨道号同为 025330、时刻首尾相接，
+是同一次过境被切成三帧 —— 不能当 3 个独立样本（违反禁同景自配对），且风速跨度仅 1.34 m/s，
+做不了 dσ⁰/dw 回归（需 ≥4 m/s、≥5 次过境）。故一个过境只取一帧，尽量覆盖宽风速，升降轨各半。
+顺带校正口径：此前口径的「1,063 景」实为 1,063 个产品，独立过境次数须按绝对轨道号去重。
 
-  · 不能当 3 个独立样本（违反"禁止同景自配对"，测出来的是空间位置差）
-  · 风速跨度仅 1.34 m/s，做不了 dσ⁰/dw 回归（需 ≥4 m/s、≥5 次过境）
-
-所以挑景必须按设计来：一个过境只取一帧，覆盖尽量宽的风速，升降轨各半。
-
-同时回答一个口径问题
---------------------
-V6 报的"1,063 景"其实是 **1,063 个产品**；独立**过境次数**要按绝对轨道号去重才是。
-本脚本顺带给出这个数，供修正 V6 的表述与景对空间的估计。
-
-用法
-----
-  # 先看统计（不选）
-  python pick_scenes.py --wind-csv ..\\results\\pangaea_scene_wind.csv --report-only
-
-  # 挑 12 景，输出 ids.txt
-  python pick_scenes.py --wind-csv ..\\results\\pangaea_scene_wind.csv ^
-      --target 12 --out ..\\results\\pick_ids.txt
-
-  # 下载（ids.txt 每行一个产品名，grd_fetch 直接吃）
-  python grd_fetch.py --ids ..\\results\\pick_ids.txt --outdir ..\\data\\raw\\grd
-
-输出
-----
-  results/pick_report.txt   统计与选择理由
-  results/pick_ids.txt      选中产品名（每行一个，含 .SAFE）
-  results/pick_table.csv    选中景的清单（风速/轨向/过境/帧数）
+用法  python pick_scenes.py --wind-csv ..\results\pangaea_scene_wind.csv --report-only
+      python pick_scenes.py --wind-csv ..\results\pangaea_scene_wind.csv --target 12 --out ..\results\pick_ids.txt
+输出  results/pick_report.txt、pick_ids.txt（可直接喂 grd_fetch --ids）、pick_table.csv
 """
 from __future__ import annotations
 
@@ -94,11 +69,11 @@ def group_by_overpass(rows):
 def select(overs, target, bin_w=1.5, min_span=4.0, pick_rule="closest"):
     """按**帧级**风速分箱 + 过境唯一 + 轨向交替挑景。
 
-    v3.14 修正：原实现按"过境中位数"分箱，却输出"风速最低的那一帧"当代表
-    → 挑景口径与实际下载帧口径不一致。实测 026132 过境三帧为 14.64/13.52/2.05，
-    标称 13.52 实际下到 2.05，误差 11.47 m/s，直接毁掉回归。
+    坑：若按"过境中位数"分箱、却输出"风速最低的那一帧"当代表，挑景口径与实际下载
+    帧口径就不一致。实测 026132 过境三帧为 14.64/13.52/2.05，标称 13.52 实际下到
+    2.05，误差 11.47 m/s，直接毁掉回归。
 
-    现在改为：**候选就是帧**（每帧带自己的风速），分箱按帧风速，约束仍是"每过境只取一帧"。
+    故候选就是帧（每帧带自己的风速），分箱按帧风速，约束仍是"每过境只取一帧"。
     这样"标称风速 = 实际下载帧风速"，口径天然一致。
     """
     cands = []
@@ -176,8 +151,8 @@ def main():
     L = ["=" * 74,
          "景池统计与挑景",
          "=" * 74,
-         f"产品数（V6 报的 1,063）        : {n_products:,}",
-         f"**独立过境数（按绝对轨道去重）**: {n_overs:,}   ← V6 应以这个口径表述",
+         f"产品数                        : {n_products:,}",
+         f"**独立过境数（按绝对轨道去重）**: {n_overs:,}   ← 景数一律以此表述，勿用产品数",
          f"每过境的帧数 中位/最大         : {sorted(frames)[len(frames)//2]} / {max(frames)}",
          f"过境风速（中位数）范围         : {min(ws):.2f} — {max(ws):.2f} m/s（跨度 {max(ws)-min(ws):.2f}）",
          ""]

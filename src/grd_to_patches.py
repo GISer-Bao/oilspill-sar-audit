@@ -1,43 +1,22 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""grd_to_patches.py —— 原始 GRD → σ⁰(dB)/θ/标签 的自生成 patch 网格（研究计划 v3 §3.6.1 + §4.10）
+r"""grd_to_patches.py —— 原始 GRD → σ⁰(dB)/θ/标签 的自生成 patch 网格
 
-做什么
-------
-把一个 Sentinel-1 IW GRD 产品变成 patch_index.csv 的行：
-    patch_id, scene_id, scene_cluster_id, label, sigma0_db, sigma0_db_sd,
-    tex_homog, inc_deg, wind_ms, valid_ratio, artifact_flag, lon_center, lat_center, n_obj
+把 S1 IW GRD 产品变成 patch_index 的行：patch_id, scene_id, scene_cluster_id, label, sigma0_db,
+sigma0_db_sd, tex_homog, inc_deg, wind_ms, valid_ratio, artifact_flag, lon_center, lat_center, n_obj
 
 关键点
-------
-1. **自定标**，不用 SNAP：读 measurement GeoTIFF 的 DN（uint16 振幅）+ calibration-sigma.xml
-   的幅度 A LUT（sigmaNought 实测约 556—663，是幅度、不是 A²），按 σ⁰ = DN²/A² 逐行插值
-   计算，再做（可选）热噪扣除，最后 10log10 → dB。
-2. **θ 来自产品几何**：geolocationGrid 的 incidenceAngle 双线性插值到像元，取切片均值。
-3. **标签来自 PANGAEA bbox 的地理交集**：不把经纬度硬映射回像元，而是把 patch 从像元
-   反算成经纬度矩形，在**地理空间**做矩形相交判定——避免反投影误差。
-4. 网格用**米**定义（默认 6400 m 切片 / 3200 m 步长），内部按像素间距换算。
+1. 自定标、不用 SNAP：σ⁰ = DN²/A²（A 为 calibration-sigma.xml 幅度 LUT，σNought 实测 556—663）
+   逐行插值，可选热噪扣除，10log10 → dB
+2. θ 来自 geolocationGrid incidenceAngle 双线性插值后取切片均值
+3. 标签来自 PANGAEA bbox 的地理交集（patch 反算经纬度矩形做地理空间相交判，避免反投影误差）
+4. 网格用米定义（默认 6400 m 切片 / 3200 m 步长），内部按像元间距换算
 
-依赖：numpy、rasterio（pip install rasterio）；纹理可选 scikit-image（Anaconda 自带）。
-
-用法
-----
-  # 冒烟测试：只处理一个产品，最多 40 个切片
-  python grd_to_patches.py --zip ..\\data\\raw\\grd\\S1B_IW_GRDH_1SDV_xxx.zip ^
-      --meta ..\\data\\refs\\pangaea_980773_meta.tsv ^
-      --out ..\\results\\patch_index_demo.csv --limit-patches 40
-
-  # 全量产品
-  python grd_to_patches.py --zip ...zip --meta ...tsv --out ..\\results\\patch_index.csv
-
-已知取舍（写进 Methods）
-------------------------
-· 不做 border noise 去除（SNAP 的 border noise 处理在 GRD v8 上有已知副作用）；
-· 热噪扣除按 LUT 线性相减，未做 SNAP 的完整实现；
-· sigmoid 归一化不参与任何计算（这是本脚本存在的理由）；
-· artifact_flag 用中位数判据：切片 σ⁰ 中位数 < -28 dB，或低于 -28 dB 的像元占比 > 0.6，
-  即标 1（对应 SNAP v8 热噪环状伪影整体压低回波的表现）。油膜仅压暗 3—5% 面积，
-  中位数不受影响，故不会与油膜混淆。
+已知取舍（写进 Methods）：不做 border noise 去除；热噪按 LUT 线性相减，非 SNAP 完整实现；
+sigmoid 归一化不参与任何计算；artifact_flag 用中位数判据（切片 σ⁰ 中位 < −28 dB 或 < −28 dB
+像元占比 > 0.6），油膜只压暗 3—5% 面积故不混淆。
+依赖 numpy、rasterio（scikit-image 可选）。
+用法  python src/grd_to_patches.py --zip ..\data\raw\grd\xxx.zip --meta ..\data\refs\pangaea_980773_meta.tsv --out ..\results\patch_index.csv [--limit-patches 40]
 """
 from __future__ import annotations
 
@@ -194,8 +173,8 @@ def parse_noise(path):
     ------------------
     ESA GRD v8（IPF ≥ 2.9）的噪声 XML **不含** `noiseVector/noiseLut`，
     而是 `noiseRangeVector/noiseRangeLut` + `noiseAzimuthVector/noiseAzimuthLut`。
-    早期版本按 `noiseVector` 找，在全部分景上恒返回 None ——
-    **脚本里"扣噪"这段从来没执行过，但文档写了"已做热噪相减"**（与静默空列同源）。
+    若按 `noiseVector` 取名，会在全部分景上恒返回 None，扣噪将看似执行实则静默失效
+    ——须按返回值判空，不能以文档声明为准。
 
     返回 (range_vecs, az_rows)：
       · range_vecs：与标定 LUT 同构（line, pixels, lut），逐行逐列
@@ -401,12 +380,12 @@ def process(args):
             n_obj = sum(1 for ob in objects if rect_overlap(ob, lon_min, lon_max, lat_min, lat_max))
             label = 1 if n_obj > 0 else 0
 
-            # 伪影判据改看**中位数**：SNAP v8 的热噪环状伪影会让整片回波压低，
-            # 故中位数显著偏低；而油膜只压暗 3—5% 面积，中位数几乎不动。
-            # 原规则（>20% 像元 < −28 dB）会把真实的油片误判成伪影。
+            # 伪影判据看**中位数**：SNAP v8 的热噪环状伪影会让整片回波压低，中位数显著
+            # 偏低；而油膜只压暗 3—5% 面积，中位数几乎不动。若改用「>20% 像元 < −28 dB」
+            # 这类面积判据，会把真实的油片误判成伪影。
             #
             # ⚠ 口径耦合：−28 dB 是在**未扣噪**数据上标定的。实测扣噪后暗尾整体下移约
-            # 1.9 dB（P5 −29.31 → −30.91），若沿用 −28 dB，artifact 率会从 16% 跳到 37%
+            # 1.9 dB（P5 −29.31 → −30.91），仍用 −28 dB 时 artifact 率会从 16% 跳到 37%
             # ——那是把"暗水"当成"伪影"。故门槛随模式可覆盖，且必须与主分析一致。
             art_db = float(getattr(args, "artifact_db", ARTIFACT_DB))
             artifact = int(med_db < art_db or float((vals < art_db).mean()) > 0.6)

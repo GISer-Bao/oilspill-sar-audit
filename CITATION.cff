@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this code or the derived tables, please cite the manuscript."
+message: "If you use this code or the derived tables, please cite this release."
 authors:
   - family-names: "Li"
     given-names: "Hua"
@@ -10,7 +10,8 @@ authors:
   - family-names: "Wang"
     given-names: "Ling"
     affiliation: "School of Geography and Information Engineering, China University of Geosciences (Wuhan)"
-title: "Sea-State Conditioning Cannot Be Tested on a Low-Wind-Label SAR Oil-Spill Archive: Bounds from Labels and Physics"
-version: "1.2.0"
-date-released: "2026-12-25"
+title: "oilspill-sar-audit: SAR oil-spill feasibility audit code and derived tables (Release 1.90)"
+version: "1.90.0"
+date-released: "2026-12-30"
+repository-code: "https://github.com/GISer-Bao/oilspill-sar-audit"
 license: MIT

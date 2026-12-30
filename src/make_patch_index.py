@@ -1,39 +1,18 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""make_patch_index.py — 从 M4D 发布件构造 patch 索引（W1 数据接口）
+r"""make_patch_index.py — 从 M4D 发布件构造 patch 索引（W1 数据接口）
 
-它做三件事
-----------
-1. 版本核对（--verify-release）：重算五类像素总数，与 Krestenitis 2019 表 1 对齐，
-   由此判定"下载到的到底是不是那 1,112 景五类集"。这是一次性、可复核的判据。
-2. 切片统计：σ⁰ 均值/标准差、纹理同质性（GLCM homogeneity，v1.1 判据所需）、
-   饱和像元比、有效像元比、类别构成。
-3. 索引落盘：patch_index.csv，供 build_pairs.py 使用。
+三件事：① --verify-release 重算五类像素总数与 Krestenitis 2019 表 1 对齐；② 切片统计
+（σ⁰ 均值/sd、GLCM 纹理同质性、饱和比、有效像元比）；③ 落盘 patch_index.csv 供 build_pairs.py。
 
-关于 8-bit 发布件的 σ⁰
-----------------------
-发布件的预处理是 crop → 重采样到 1250×650 → 辐射定标 → 7×7 中值滤波 →
-dB 到"真实亮度值"的线性变换（Krestenitis et al. 2019, §2.1）。
-即 DN ∝ 10^(σ⁰/10)（可能带未知增益与偏移）。因此：
+8-bit 发布件的 σ⁰：DN ∝ 10^(σ⁰/10)（可能带未知增益/偏移），故 Δσ⁰(dB)=10log10(DN_a/DN_b)
+在纯乘性增益下不变，1 dB 判据仍可算，代价是：8-bit 量化（DN≈50 时约 ±0.04 dB，可接受）；
+饱和/截断像元破坏比值须剔除；7×7 中值滤波压缩小尺度对比、使 |Δσ⁰| 系统性偏小（方向已知）。
+这三条未在随附数据说明中报告时，结果一律不得当「物理量级」结论。
 
-    Δσ⁰(dB) = 10·log10(DN_a / DN_b)
-
-在未知增益下**不变**（纯乘性增益会抵消）。所以反事实对的 1 dB 判据仍可算，
-代价是：① 8-bit 量化误差（典型 DN≈50 时约 ±0.04 dB，可接受）；
-      ② 饱和/截断像元破坏比值，必须剔除；
-      ③ 7×7 中值滤波压缩小尺度对比，会使 |Δσ⁰| 系统性偏小（合格对数偏多，方向已知）。
-凡是这三条未在数据卡中报告的结果，一律不可当作"物理量级"结论。
-
-入射角 θ：发布件不含 θ，且切片经过任意裁剪与重采样，θ 不可从影像反推。
-故本脚本要求外部提供 inc_deg（来自 S1 GRD 元数据的场景匹配结果），
-缺失时如实写入 NaN，由 build_pairs.py 的有效性过滤自动排除——
-这样"θ 缺失"会显式表现为合格对为 0，而不是悄悄放宽判据。
-
-用法
-----
-python make_patch_index.py --images ../data/raw/images --masks ../data/raw/masks \
-       --scene-meta ../data/meta/datacard.csv --wind-var era5_ws_nearest \
-       --out ../data/meta/patch_index.csv --verify-release
+θ：发布件不含且切片经裁剪重采样后不可反推，须外部提供 inc_deg，缺失写 NaN 由有效性过滤排除
+——让「θ 缺失」显式表现为合格对为 0，而不是悄悄放宽判据。
+用法  python make_patch_index.py --images ../data/raw/images --masks ../data/raw/masks --scene-meta ../data/meta/datacard.csv --wind-var era5_ws_nearest --out ../data/meta/patch_index.csv --verify-release
 """
 from __future__ import annotations
 
@@ -44,6 +23,8 @@ import sys
 
 import numpy as np
 import pandas as pd
+
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 try:
     from PIL import Image
@@ -98,7 +79,7 @@ def dn_to_db(dn: np.ndarray, bit_depth: int) -> np.ndarray:
 
 
 def tex_features(patch: np.ndarray, levels: int = 16) -> dict:
-    """纹理特征（v1.1 判据与零分布匹配所需）。
+    """纹理特征（切片内纹理匹配与零分布所需）。
 
     tex_homog : 四方向 GLCM 同质性均值  sum P(i,j)/(1+|i-j|)
     tex_var   : 局部方差（dB²，由 make_patch_index 调用方在 dB 域传参）
@@ -174,7 +155,7 @@ def build(images_dir, masks_dir, scene_meta, wind_var, out, size, stride, verify
     meta = pd.read_csv(scene_meta) if scene_meta and os.path.exists(scene_meta) else None
     theta_col = "incidence_center" if meta is not None and "incidence_center" in meta.columns else None
     if meta is not None and (wind_var not in meta.columns):
-        print(f"[warn] 数据卡无 {wind_var} 列，wind_ms 将写 NaN（Gate 1 将无法判定）")
+        print(f"[warn] 元数据表无 {wind_var} 列，wind_ms 将写 NaN（Gate 1 将无法判定）")
 
     files = sorted(glob.glob(os.path.join(images_dir, "*")))
     rows = []
@@ -252,7 +233,7 @@ def main(argv=None):
     ap.add_argument("--masks", required=True)
     ap.add_argument("--scene-meta", default=None, help="datacard.csv（含 inc_deg 与风场列）")
     ap.add_argument("--wind-var", default="era5_ws_nearest")
-    ap.add_argument("--out", default="../data/meta/patch_index.csv")
+    ap.add_argument("--out", default=os.path.join(HERE, "..", "data", "meta", "patch_index.csv"))
     ap.add_argument("--size", type=int, default=128)
     ap.add_argument("--stride", type=int, default=128)
     ap.add_argument("--verify-release", action="store_true")

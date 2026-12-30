@@ -1,48 +1,24 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-r"""panel_contrast.py —— Fig.5 面板筛选 + 实测 Δσ⁰ 取数（修复 1.11 的三套 key 不一致）
+r"""panel_contrast.py —— Fig.5 面板筛选 + 实测 Δσ⁰ 取数
 
-相对 1.11 的修改（1.9 / 1.10 / 1.11 原件保留，不覆盖）
----------------------------------------------
-1. **键归一化**：1.9 的 `index_scene_map()` 用带 `.SAFE` 的 scene_id 作 key，而选景 key
-   不带后缀 → 16 份索引全部匹配不上、静默返回空 map。本版两侧一律走 `normalise()`，
-   并在建表后**断言 len(map) > 0**（空表立即报错，不带病往下跑）。
-2. **None 传播**：`n_oil = 0` 时 `statistics.median([])` 返回 None，随后与 float 相减
-   抛 TypeError。所有派生量先判空，输出统一写 `undefined`，**禁止** None/NaN 进入算术。
-3. **新增 `--candidates`**：枚举本地所有帧的 wind 与 n_oil / n_sea，自动筛出
-   "低/中/高风各 n_oil ≥ 3"的三帧，供换掉无油面板（17 m s⁻¹ 的 576D，n_oil=0）。
-4. **1.12 修复三套 key**：1.11 的 `index_scene_map` 存原始 scene_id（带 `_r0_c160` 块后缀）、
-   `load_wind` 存 5 段规范串、`local_scenes` 存完整 SAFE 名，三者仍无交集（0 帧）。
-   本版三处统一走 `canon()`（正则抽 5 段规范串 + normalise），并断言风∩索引非空；
-   `--scenes` 改为子串匹配（原 endswith 同样被 `_r0_c160` 后缀挡住）。
+三处易踩的坑：① scene 键有三种写法（索引存带 `_r0_c160` 块的原始 scene_id、风表存 5 段
+规范串、本地存完整 SAFE 名）→ 一律走 `canon()`，键表为空或风∩索引为空立即退出；② n_oil=0
+时 `median([])` 返回 None，参与相减抛 TypeError → 派生量先判空，输出写 undefined；
+③ `--candidates` 枚举候选帧，用于换掉无油面板（576D，n_oil=0）。
 
-口径（与项目纪律一致，勿改）
---------------------------
-· 入样：valid_ratio ≥ 0.9 且 artifact_flag = 0
-· 油 = label 1，海 = label 0，**同景内**比较（景间辐射基线差 5—7 dB）
-· 主统计量 **sigma0_db_p10**（整片 median 对 3% 覆盖的油不敏感，见台账 R-5）
-· Δσ⁰ = median(p10|油) − median(p10|海)，负值 = 油更暗
+口径（勿改）
+· 入样 valid_ratio ≥ 0.9 且 artifact_flag = 0；油 = label 1，海 = label 0，同景内比较
+· 主统计量 sigma0_db_p10（整片 median 对 3% 覆盖的油不敏感）；Δσ⁰ = median(p10|油) −
+  median(p10|海)，负值 = 油更暗
 
-用法
-----
-  cd <repository root>
-
-  # ① 先看有哪些帧可用（这是本轮的主命令）
-  python src\panel_contrast.py --candidates
-
-  # ② 按推荐三帧出数与文本
-  python src\panel_contrast.py --auto --emit-text
-
-  # ③ 或指定三帧
+用法（仓库根目录）
+  python src\panel_contrast.py --candidates         # 列候选帧 wind / n_oil / n_sea
+  python src\panel_contrast.py --auto --emit-text   # 低/中/高风各一帧 + §IV 文本
   python src\panel_contrast.py --scenes 207B 0A79 1518 --emit-text
+  python src\panel_contrast.py --list               # 只看风值
 
-  # ④ 只想看风值清单
-  python src\panel_contrast.py --list
-
-输出
-----
-  results/reports/panel_contrast.txt
-  results/tables/panel_contrast.json
+输出 results/reports/panel_contrast.txt、results/tables/panel_contrast.json
 """
 from __future__ import annotations
 
@@ -236,7 +212,7 @@ def choose_triple(cands, min_oil):
 
 # --------------------------------------------------------------- 主程序
 def main():
-    ap = argparse.ArgumentParser(description="Fig.5 面板筛选 + 实测 Δσ⁰ 取数（1.12）")
+    ap = argparse.ArgumentParser(description="Fig.5 面板筛选 + 实测 Δσ⁰ 取数")
     ap.add_argument("--candidates", action="store_true", help="列出所有候选帧（wind / n_oil / n_sea）")
     ap.add_argument("--auto", action="store_true", help="自动按低/中/高风（各 n_oil≥min-oil）取三帧")
     ap.add_argument("--scenes", nargs=3, metavar=("LOW", "MID", "HIGH"), help="指定三帧（景名尾部片段）")
