@@ -1,6 +1,6 @@
 # data/
 
-Data contract for **Release 1.90**. Every number is recomputable from the shipped tables; no imagery is needed.
+Data contract for **Release 1.93**. Every number is recomputable from the shipped tables; no imagery is needed.
 
 ## Shipped
 

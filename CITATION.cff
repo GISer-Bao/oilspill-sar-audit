@@ -10,8 +10,8 @@ authors:
   - family-names: "Wang"
     given-names: "Ling"
     affiliation: "School of Geography and Information Engineering, China University of Geosciences (Wuhan)"
-title: "oilspill-sar-audit: SAR oil-spill feasibility audit code and derived tables (Release 1.90)"
-version: "1.90.0"
+title: "oilspill-sar-audit: SAR oil-spill feasibility audit code and derived tables (Release 1.93)"
+version: "1.93.0"
 date-released: "2026-12-30"
 repository-code: "https://github.com/GISer-Bao/oilspill-sar-audit"
 license: MIT

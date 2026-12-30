@@ -9,5 +9,7 @@ __pycache__/
 data/raw/
 results/_history/
 results/_rebuild/
+results/_om_cache/
+results/_om_cache_mpsr/
 results/cache/*
 !results/cache/om_manifest.json

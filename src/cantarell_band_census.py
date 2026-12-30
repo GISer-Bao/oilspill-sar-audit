@@ -221,7 +221,7 @@ def main():
 
     # ---------------- 每箱容量与 Δ ----------------
     def table(sub, title):
-        out = [f"--- {title} ---", "bin   风速段(m/s)      多边形   图像    Δ中位(dB)   Δ IQR"]
+        out = [f"--- {title} ---", "bin   风速段(m/s)      多边形   图像    Δ上中位(dB)   Δ IQR"]
         miss = 0
         for b in range(nb):
             ps = [p for p in sub if band_of(p["wind"], edges) == b]
@@ -232,7 +232,7 @@ def main():
                            f"—          —     ✘ 空箱")
                 continue
             dms = sorted(p["dm"] for p in ps)
-            med = dms[len(dms) // 2]
+            med = dms[len(dms) // 2]      # 偶数 n 取上中位：与论文 Fig.4 / §IV 口径一致
             iqr = (dms[int(0.75 * (len(dms) - 1))] - dms[int(0.25 * (len(dms) - 1))])
             flag = "" if len(ps) >= args.target_pos else f"  ✘ 差 {args.target_pos - len(ps)}"
             out.append(f"{b+1:3d}   {lo:6.2f}—{hi:6.2f}   {len(ps):6d}   "
